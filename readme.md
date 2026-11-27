@@ -1,57 +1,52 @@
 # Medical VQA with QLoRA
 
-Fine-tuning Qwen 3.5 (0.8B and 2B) for radiology Visual Question Answering using QLoRA and unsloth.  
+https://github.com/Edinson-T/Medical_VQA_Project
+Fine-tuning vision-language models for radiology Visual Question Answering using QLoRA.
 
 ---
 
-## Models
+## Model
 
-Qwen3.5 (0.8B and 2B)
+| Model  | LM Params |
+|---|---|
+| Qwen3.5-2B  | 2.0B |
 
-All models are fine-tuned on [VQA-RAD](https://huggingface.co/datasets/flaviagiammarino/vqa-rad) using QLoRA (4-bit NF4, LoRA r=8, α=16).
+Qwen3.5-2B is fine-tuned on [VQA-RAD](https://huggingface.co/datasets/flaviagiammarino/vqa-rad) using QLoRA (4-bit NF4, LoRA r=8, α=16).
 
 ---
 ## Key Results
 
-The fine-tuned models demonstrate significant improvements over zero-shot baselines, particularly in clinical reliability.
+The fine-tuned Qwen3.5-2B improves overall accuracy and "No" recall over the zero-shot baseline.
+These results are reproduced from the original GitHub README.
 
-| Model | Method | Overall Accuracy | Closed-Ended Acc | "No" Recall | Open-Ended Acc |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| **Qwen3.5-0.8B** | Zero-Shot | 54.0% | 59.9% | 72.1% | 44.9% |
-| **Qwen3.5-0.8B** | **Fine-tuned** | **58.8%** (+4.9%) | 62.0% | 58.8% | 53.9% |
+| **Model** | **Method** | **Overall Accuracy** | **Closed-Ended Acc** | **"No" Recall** | **Open-Ended Acc** |
+| --- | --- | --- | --- | --- | --- |
 | **Qwen3.5-2B** | Zero-Shot | 57.5% | 65.7% | 57.4% | 44.9% |
 | **Qwen3.5-2B** | **Fine-tuned** | **64.2%** (+6.6%) | 67.9% | **80.9%** (+23.5%) | **58.4%** |
-<img width="320" height="240" alt="0 8B_accuracy_comparison" src="https://github.com/user-attachments/assets/cff52abf-5594-4e82-a2b4-f4425a77dc29" />
 
-<img width="320" height="240" alt="2B_accuracy_comparison" src="https://github.com/user-attachments/assets/2d6f4370-91aa-4628-8f5f-548ed5b45a62" />
+Changes in parentheses are percentage-point gains as reported in the original README, before rounding displayed values.
 
+<img width="320" height="240" alt="Qwen3.5-2B historical accuracy comparison" src="https://github.com/user-attachments/assets/2d6f4370-91aa-4628-8f5f-548ed5b45a62" />
 
 ## Repository Structure
 
 ```text
-├── 0.8B/
-│   ├── train_qwen_3_5_0.8B.py       # Training script for Qwen3.5-0.8B
-│   ├── evaluate_qwen_3_5_0.8B.py    # Evaluation script for Qwen3.5-0.8B
-│   └── plot.py                      # Generate training curves and result plots
-├── 2B/
-│   ├── train_qwen_3_5_2B.py         # Training script for Qwen3.5-2B
-│   ├── evaluate_qwen_3_5_2B.py      # Evaluation script for Qwen3.5-2B
-│   └── plot.py                      # Generate training curves and result plots
-├── checkpoints/
-│   ├── Qwen3.5_0.8B/
-│   └── Qwen3.5_2B/
-├── results/
-│   ├── Qwen3.5_0.8B/
-│   └── Qwen3.5_2B/
-├── unsloth_compiled_cache/
-├── .gitignore
-├── check_env.py                     # Environment and dependency sanity check
-├── dataset_check.py                 # Dataset split and label distribution check
-├── merge.py                         # Merge LoRA adapters into base model
-├── readme.md
+├── train.py                        # Qwen3.5-2B QLoRA training
+├── evaluate.py                     # Base vs. fine-tuned evaluation
+├── plot.py                         # Training and evaluation figures
+├── checkpoints/                    # epoch_1/, epoch_2/, epoch_3/
+├── results/                        # Metrics, figures/, merged_model/
+├── serve/                          # Open WebUI setup and launcher
+├── serve_api.py                    # OpenAI-compatible inference service
+├── vlm_engine.py                   # Shared model and generation engine
+├── token_budget_curve.py           # Visual token budget sweep
+├── merge.py                        # Merge adapter into base model
+├── check_env.py                     # Environment check
+├── dataset_check.py                 # Dataset inspection
+├── VQA_RAD_Dataset_Public.json      # Dataset metadata
 ├── requirements.txt
-├── VQA_RAD_Dataset_Public.json      # Additional metadata for VQA-RAD
-└── web_demo.py                      # Gradio web demo for local deployment
+└── readme.md
+```
 
 ---
 
@@ -60,7 +55,7 @@ The fine-tuned models demonstrate significant improvements over zero-shot baseli
 **Requirements:** Python 3.10+, CUDA-capable GPU (≥ 8 GB VRAM recommended)
 
 ```bash
-pip install torch transformers peft trl bitsandbytes datasets unsloth gradio
+pip install -r requirements.txt
 ```
 
 Verify your environment before training:
@@ -73,25 +68,27 @@ python check_env.py
 
 ## Training
 
-### Qwen3.5 models (via Unsloth)
+### Qwen3.5-2B (via Unsloth)
 
 ```bash
-python train_qwen_3_5_2B.py
+python train.py
 ```
 
-Checkpoints are saved under `./checkpoints/Qwen3.5_2B/`. Training stats (loss, accuracy, VRAM) are logged to `./results/Qwen3.5_2B/training_stats.json`.
+Checkpoints are saved under `./checkpoints/`. Training stats (loss, accuracy, VRAM) are logged to `./results/training_stats.json`.
 
-The 0.8B script follows the same structure.
 
 ---
 
 ## Evaluation
 
+Evaluation uses the image and question directly, without a retrieval knowledge base.
+Existing saved metrics are historical outputs; rerun evaluation for the current pipeline.
+
 ```bash
-python evaluate_qwen_3_5_2B.py
+python evaluate.py
 ```
 
-Results are saved to `./results/Qwen3.5_2B/eval_results_2B.json`.  
+Results are saved to `./results/eval_results_2B.json`.
 To generate plots from saved results:
 
 ```bash
@@ -102,27 +99,80 @@ python plot.py
 
 ## Local Deployment
 
-First merge the LoRA adapter into the base model:
+Open WebUI connects to `serve_api.py`, which runs inference through
+`vlm_engine.py` using PyTorch, Transformers and PEFT. This setup does not use
+vLLM and does not require `merge.py`; the base model and LoRA adapter are loaded
+separately.
 
-```bash
-python merge.py
+### Open WebUI
+
+```powershell
+# one-time install (~1.5-2 GB, isolated in .venv-openwebui/)
+powershell -ExecutionPolicy Bypass -File serve\setup_openwebui.ps1
+
+# start the inference service (:8000) and Open WebUI (:1145)
+powershell -ExecutionPolicy Bypass -File serve\start_services.ps1
+powershell -ExecutionPolicy Bypass -File serve\start_services.ps1 -Stop
 ```
 
-Then launch the Gradio web demo:
+Open <http://127.0.0.1:1145>. See [`serve/README.md`](serve/README.md) for the
+full setup, the API reference and the known limitations.
+
+### Thinking control
+
+The model's `chat_template.jinja` exposes **only** an `enable_thinking` boolean —
+there is no `thinking_budget`, `/no_think` or `reasoning_effort` (verified against
+the template source). Thinking is therefore **off by default**, and its length is
+bounded in the generation loop instead, using two stages:
+
+1. generate the reasoning only, hard-capped at `think_budget`, stopping at `</think>`
+2. if the reasoning was truncated, append `</think>` manually and generate the answer
+
+This guarantees a final answer no matter how long the model wants to reason.
+Over the API, thinking is selected by model name (`medical-vqa` vs
+`medical-vqa-think`) and the trace is returned in the OpenAI `reasoning_content`
+field, which Open WebUI renders natively as a collapsible block.
+
+---
+
+## Visual Token Budget
+
+The budget is **fixed at 1024** (`vlm_engine.VISUAL_TOKEN_BUDGET`), i.e. a
+`longest_edge` of 1024×1024 px. Because `MAX_PIXELS` never took effect during
+training (see the note below), the model was trained at native resolution;
+VQA-RAD images are mostly 512×512 ≈ 256 visual tokens. A 1024 cap therefore does
+not crop anything the model saw during training, while still bounding memory on
+an 8 GB card.
+
+`token_budget_curve.py` sweeps the visual token budget and reports accuracy,
+peak VRAM and latency per setting:
 
 ```bash
-#Port is customized
-python web_demo.py --backend hf --checkpoint-path "Qwen/Qwen3.5-0.8B" --server-port 7861 
-python web_demo.py --backend hf --checkpoint-path "./results/Qwen3.5_0.8B/merged_model" --server-port 7860
-
-python web_demo.py --backend hf --checkpoint-path "./results/Qwen3.5_2B/merged_model" --server-port 7862
-python web_demo.py --backend hf --checkpoint-path "Qwen/Qwen3.5-2B" --server-port 7863
+python token_budget_curve.py --dry-run        # print the pixel -> token mapping only
+python token_budget_curve.py --samples 60     # quick sweep
+python token_budget_curve.py                  # full sweep over all 226 test samples
 ```
+
+Outputs `results/token_budget.{json,csv}` plus a figure under
+`results/figures/`.
+
+> **Note — `max_pixels` is silently ignored.** Passing `max_pixels=` to
+> `processor(...)` has no effect on the `Qwen3VLProcessor` shipped with
+> transformers 5.5.0 (verified across three image sizes and four values: a
+> 1024×1024 image passes through unclamped even at `max_pixels=87808`).
+> The effective knob is `processor.image_processor.size`; the shipped default is
+> `longest_edge=16777216`, i.e. effectively unlimited.
+>
+> Consequently the `MAX_PIXELS` constant in the training scripts is inert, and
+> the train-vs-eval "mismatch" between `112*28*28` and `144*28*28` has no effect.
+> One visual token covers `patch_size(16) × merge_size(2) = 32px` squared,
+> i.e. 1024 pixels — so a token budget of `T` maps to `longest_edge = T * 1024`.
+
 ---
 
 ## Dataset
 
-We use the [VQA-RAD dataset](https://huggingface.co/datasets/flaviagiammarino/vqa-rad) 
+We use the [VQA-RAD dataset](https://huggingface.co/datasets/flaviagiammarino/vqa-rad)
 Additional metadata (organ, answer type, question type) is sourced from `VQA_RAD_Dataset_Public.json`, available from the [official VQA-RAD release](https://osf.io/89kps/).
 
 Split used for Qwen experiments:

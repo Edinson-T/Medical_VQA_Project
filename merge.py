@@ -3,8 +3,8 @@ from transformers import AutoModelForImageTextToText, AutoProcessor
 from peft import PeftModel
 
 base_model_id = "Qwen/Qwen3.5-2B"
-lora_path = "./checkpoints/Qwen3.5_2B/epoch_3"
-merged_path = "./results/Qwen3.5_2B/merged_model"
+lora_path = "./checkpoints/epoch_3"
+merged_path = "./results/merged_model"
 
 # load base model to CPU to avoid GPU memory issues during merging
 print("Loading base model...")

@@ -1,12 +1,10 @@
 """
-evaluate_qwen3.5_2B.py
+evaluate.py
 
 Evaluate Qwen3.5-2B zero-shot vs. fine-tuned.
 
-Open-ended metric: Token F1 (SQuAD-style word overlap).
-  - Consistent with the 2B evaluation script → results directly comparable.
-  - No BERTScore: avoids left/right semantic confusion on short medical answers.
-  - Reports both binary accuracy (F1 ≥ 0.5) and mean F1 (continuous).
+Open-ended metric: direction-aware BERTScore (F1 >= 0.85).
+Reports thresholded accuracy and mean raw BERTScore F1.
 
 Closed-ended metric: exact yes/no match + sklearn classification report.
 """
@@ -28,9 +26,9 @@ bertscore = load("bertscore")
 # Configuration
 # ============================================================================
 MODEL_ID   = "Qwen/Qwen3.5-2B"
-LORA_PATH  = "./checkpoints/Qwen3.5_2B/epoch_3"
+LORA_PATH  = "./checkpoints/epoch_3"
 TEST_SAMPLES = 226
-OUTPUT_DIR = "./results/Qwen3.5_2B"
+OUTPUT_DIR = "./results"
 LOCAL_JSON_PATH = r"D:\1MA2Semester\ML&BDP\Medical_vqa_project\VQA_RAD_Dataset_Public.json"
 
 BERTSCORE_THRESHOLD = 0.85   # BERTScore F1 >= threshold → correct
@@ -90,15 +88,15 @@ print(f"✓ {len(test_samples)} test samples ready\n")
 # ============================================================================
 def build_inputs(processor, image, question, answer_type="OPEN"):
     if answer_type == "CLOSED":
-        question_guided = f"{question}\nAnswer with only 'yes' or 'no':"
+        instruction = f"{question}\nAnswer with only 'yes' or 'no':"
     else:
-        question_guided = f"{question}\nAnswer briefly."
+        instruction = f"{question}\nAnswer briefly."
 
     messages = [{
         "role": "user",
         "content": [
             {"type": "image", "image": image},
-            {"type": "text",  "text":  question_guided},
+            {"type": "text",  "text":  instruction},
         ],
     }]
     text   = processor.apply_chat_template(messages, tokenize=False,

@@ -51,7 +51,7 @@ def plot_loss_and_acc(train_losses, val_losses, val_acc, fig_dir):
 
     plt.title("Training Loss, Validation Loss and Closed Accuracy")
     plt.tight_layout()
-    path = os.path.join(fig_dir, "0.8B_loss_and_acc.png")
+    path = os.path.join(fig_dir, "2B_loss_and_acc.png")
     plt.savefig(path, dpi=150)
     plt.close()
     print(f"Saved {path.replace(os.sep, '/')}")
@@ -70,7 +70,7 @@ def plot_time_bar(epoch_times, epoch_memory_MB, fig_dir):
 
     ax.set_ylim(0, max(epoch_times) * 1.3)
     plt.tight_layout()
-    path = os.path.join(fig_dir, "0.8B_training_time.png")
+    path = os.path.join(fig_dir, "2B_training_time.png")
     plt.savefig(path, dpi=150, bbox_inches="tight")
     plt.close()
     print(f"Saved {path.replace(os.sep, '/')}")
@@ -92,7 +92,7 @@ def plot_vram_breakdown(model_loaded_mb, train_peak_mb, fig_dir):
            shadow=True, startangle=90)
     ax.set_title(f"GPU VRAM Breakdown (Total: {total_mb:.0f} MB)")
     plt.tight_layout()
-    path = os.path.join(fig_dir, "0.8B_vram_breakdown.png")
+    path = os.path.join(fig_dir, "2B_vram_breakdown.png")
     plt.savefig(path, dpi=150)
     plt.close()
     print(f"Saved {path.replace(os.sep, '/')}")
@@ -135,7 +135,7 @@ def plot_accuracy_comparison(eval_data, fig_dir):
                     xytext=(0, 3), textcoords="offset points",
                     ha='center', va='bottom', fontsize=8)
     plt.tight_layout()
-    path = os.path.join(fig_dir, "0.8B_accuracy_comparison.png")
+    path = os.path.join(fig_dir, "2B_accuracy_comparison.png")
     plt.savefig(path, dpi=150)
     plt.close()
     print(f"Saved {path.replace(os.sep, '/')}")
@@ -173,7 +173,7 @@ def plot_organ_comparison(eval_data, fig_dir):
         ax.text(fv + 1, i + height/2, f'{fv:.1f}', va='center', fontsize=8)
 
     plt.tight_layout()
-    path = os.path.join(fig_dir, "0.8B_organ_accuracy.png")
+    path = os.path.join(fig_dir, "2B_organ_accuracy.png")
     plt.savefig(path, dpi=150)
     plt.close()
     print(f"Saved {path.replace(os.sep, '/')}")
@@ -222,7 +222,7 @@ def plot_question_type_comparison(eval_data, fig_dir, min_samples=5):
         ax.text(fv + 1, i + height/2, f'{fv:.1f}', va='center', fontsize=8)
 
     plt.tight_layout()
-    path = os.path.join(fig_dir, "0.8B_question_type_accuracy.png")
+    path = os.path.join(fig_dir, "2B_question_type_accuracy.png")
     plt.savefig(path, dpi=150)
     plt.close()
     print(f"Saved {path.replace(os.sep, '/')}")
@@ -232,7 +232,7 @@ def plot_question_type_comparison(eval_data, fig_dir, min_samples=5):
 
 def main():
     # Adjust to your actual result folder
-    result_dir = "./results/Qwen3.5_0.8B"
+    result_dir = "./results"
     fig_dir = os.path.join(result_dir, "figures")
     os.makedirs(fig_dir, exist_ok=True)
 
@@ -275,7 +275,7 @@ def main():
 
 
     # Load evaluation results (optional)
-    eval_path = os.path.join(result_dir, "eval_results_0.8B.json")
+    eval_path = os.path.join(result_dir, "eval_results_2B.json")
     eval_data = load_json(eval_path)
     if eval_data:
         plot_accuracy_comparison(eval_data, fig_dir)

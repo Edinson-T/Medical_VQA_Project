@@ -1,5 +1,22 @@
 """
-train_qwen3.5_0.8B_unsloth.py
+train.py
+
+Differences vs the QLoRA version:
+  1. Model loading  →  FastVisionModel (Unsloth), not AutoModelForImageTextToText
+  2. LoRA application →  FastVisionModel.get_peft_model with
+                          use_gradient_checkpointing="unsloth"
+  3. BitsAndBytesConfig / prepare_model_for_kbit_training removed
+     (Unsloth handles 4-bit internally)
+  4. max_pixels unified to MAX_PIXELS in ALL three places that use it
+     (bug fix: full_inputs and prompt_inputs must use the same value
+      or the label masking is offset by the image-token difference)
+  5. enable_thinking=False added to model.generate() to suppress
+     Qwen3.5's chain-of-thought tokens during validation generation
+
+Installation (run once):
+  pip install unsloth
+  # If triton fails on Windows try:
+  # pip install "unsloth[cu121-torch240] @ git+https://github.com/unslothai/unsloth.git"
 """
 
 from unsloth import FastVisionModel
@@ -22,11 +39,11 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 matplotlib.use("Agg")
 
 # ==================== Configuration ====================
-MODEL_ID   = "Qwen/Qwen3.5-0.8B"
-BATCH_SIZE = 2
-GRADIENT_ACCUMULATION_STEPS = 4
+MODEL_ID   = "Qwen/Qwen3.5-2B"
+BATCH_SIZE = 1
+GRADIENT_ACCUMULATION_STEPS = 8
 
-LEARNING_RATE  = 2e-5
+LEARNING_RATE  = 1e-5
 NUM_EPOCHS     = 3
 MAX_SAMPLES    = None   # set e.g. 100 for a smoke-test run
 
@@ -36,16 +53,23 @@ LORA_DROPOUT = 0
 WARMUP_RATIO = 0.05
 
 # ── Image resolution ─────────────────────────────────────────────────────────
+# 64 patches × 28×28 px = 50,176 px total.
+# This is the safe lower bound for 2B on 8 GB VRAM.
+# If VRAM allows, try 112 first; fall back to 64 if OOM.
+# CRITICAL: MAX_PIXELS must be identical for full_inputs AND prompt_inputs
+# inside MedicalVQADataset.__getitem__ — a mismatch shifts the label mask.
 MAX_PIXELS = 112 * 28 * 28
 
 # Unsloth needs an explicit max_seq_length.
+# With 64 image patches + a typical question/answer, 1024 is sufficient;
+# increase to 2048 if you see truncation warnings.
 MAX_SEQ_LENGTH = 1024
 
 SEED = 42
 
 LOCAL_JSON_PATH = r"D:\1MA2Semester\ML&BDP\Medical_vqa_project\VQA_RAD_Dataset_Public.json"
-OUTPUT_DIR     = "./results/Qwen3.5_0.8B"
-CHECKPOINT_DIR = "./checkpoints/Qwen3.5_0.8B"
+OUTPUT_DIR     = "./results"
+CHECKPOINT_DIR = "./checkpoints"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 os.makedirs(CHECKPOINT_DIR, exist_ok=True)
 
@@ -57,13 +81,13 @@ epoch_times    = []
 epoch_memory_MB = []
 
 print("=" * 80)
-print("Medical VQA  —  Unsloth LoRA Training  (Qwen3.5-0.8B)")
+print("Medical VQA  —  Unsloth LoRA Training  (Qwen3.5-2B)")
 print("=" * 80)
 
 # ==================== 1. GPU Check ====================
 print("\n[1/6] Checking GPU...")
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-print(f"✓ Device: {device}")
+print(f"Device: {device}")
 if device.type == "cuda":
     print(f"  GPU : {torch.cuda.get_device_name(0)}")
     print(f"  VRAM: {torch.cuda.get_device_properties(0).total_memory / 1e9:.1f} GB")
@@ -109,7 +133,7 @@ for name, module in model.named_modules():
             module.weight.data = module.weight.data.to(torch.bfloat16)
         if hasattr(module, 'bias') and module.bias is not None:
             module.bias.data = module.bias.data.to(torch.bfloat16)
-print("✓ LayerNorm weights cast to BFloat16")
+print("LayerNorm weights cast to BFloat16")
 
 # Ensure pad token is set (same as QLoRA version)
 processor.tokenizer.pad_token_id = processor.tokenizer.eos_token_id
@@ -118,7 +142,7 @@ model.config.use_cache = False
 trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
 available, total_mem = torch.cuda.mem_get_info()
 model_loaded_used_mb = (total_mem - available) / (1024 ** 2)
-print(f"✓ Model loaded  —  VRAM: {model_loaded_used_mb:.1f} MB  |  "
+print(f"Model loaded  —  VRAM: {model_loaded_used_mb:.1f} MB  |  "
       f"Trainable params: {trainable / 1e6:.2f}M")
 
 # ==================== 3. Dataset ====================
@@ -463,4 +487,4 @@ with open(stats_path, "w") as f:
         "val_losses_epoch":     val_losses_epoch,
         "val_closed_acc":       val_closed_acc_list,
     }, f, indent=2)
-print(f"Stats saved → {stats_path}")
+print(f"Stats saved to {stats_path}")
