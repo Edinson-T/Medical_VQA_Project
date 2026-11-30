@@ -1,10 +1,19 @@
 # Ignore all results and checkpoints but allow specific evaluation outputs
-results/
-checkpoints/
+results/*
+checkpoints/*
 
 # Exception: keep evaluation results and training stats
 !results/**/eval_results_*.json
 !results/**/training_stats.json
+
+# Publish generated figures, but keep merged model weights excluded.
+!results/figures/
+results/figures/*
+!results/figures/*.png
+!results/figures/*.jpg
+!results/figures/*.jpeg
+!results/figures/*.svg
+!results/figures/*.pdf
 
 # Ignore model weight files
 *.safetensors
@@ -14,6 +23,18 @@ checkpoints/
 *.h5
 *.ckpt
 *.ftz
+
+# Publish the epoch_1 SFT adapter for GRPO on another machine.
+# Keep other checkpoints and optimizer/training state excluded.
+!checkpoints/epoch_1/
+checkpoints/epoch_1/*
+!checkpoints/epoch_1/adapter_model.safetensors
+!checkpoints/epoch_1/adapter_config.json
+!checkpoints/epoch_1/chat_template.jinja
+!checkpoints/epoch_1/processor_config.json
+!checkpoints/epoch_1/tokenizer.json
+!checkpoints/epoch_1/tokenizer_config.json
+!checkpoints/epoch_1/README.md
 
 # Log files
 *.log
