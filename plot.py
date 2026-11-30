@@ -4,6 +4,7 @@ plot_results.py - Generate training curves, loss, time, and VRAM charts
 """
 
 import os
+import argparse
 import json
 import matplotlib
 matplotlib.use("Agg")
@@ -51,7 +52,7 @@ def plot_loss_and_acc(train_losses, val_losses, val_acc, fig_dir):
 
     plt.title("Training Loss, Validation Loss and Closed Accuracy")
     plt.tight_layout()
-    path = os.path.join(fig_dir, "2B_loss_and_acc.png")
+    path = os.path.join(fig_dir, "loss_and_acc.png")
     plt.savefig(path, dpi=150)
     plt.close()
     print(f"Saved {path.replace(os.sep, '/')}")
@@ -70,7 +71,7 @@ def plot_time_bar(epoch_times, epoch_memory_MB, fig_dir):
 
     ax.set_ylim(0, max(epoch_times) * 1.3)
     plt.tight_layout()
-    path = os.path.join(fig_dir, "2B_training_time.png")
+    path = os.path.join(fig_dir, "training_time.png")
     plt.savefig(path, dpi=150, bbox_inches="tight")
     plt.close()
     print(f"Saved {path.replace(os.sep, '/')}")
@@ -92,7 +93,7 @@ def plot_vram_breakdown(model_loaded_mb, train_peak_mb, fig_dir):
            shadow=True, startangle=90)
     ax.set_title(f"GPU VRAM Breakdown (Total: {total_mb:.0f} MB)")
     plt.tight_layout()
-    path = os.path.join(fig_dir, "2B_vram_breakdown.png")
+    path = os.path.join(fig_dir, "vram_breakdown.png")
     plt.savefig(path, dpi=150)
     plt.close()
     print(f"Saved {path.replace(os.sep, '/')}")
@@ -104,38 +105,42 @@ def plot_accuracy_comparison(eval_data, fig_dir):
     zero = eval_data.get("zero_shot", {})
     fine = eval_data.get("finetuned", {})
 
-    categories = ["Overall", "Closed-ended", "Open-ended"]
+    version = eval_data.get("schema_version", 1)
+    categories = ["Overall score" if version >= 4 else ("Overall (open EM)" if version == 2 else "Overall"), "Closed-ended",
+                  "Open weighted score" if version >= 4 else ("Open (BERTScore + gate)" if version == 3 else
+                  ("Open exact match" if version == 2 else "Open-ended (legacy)"))]
     zero_vals = [
-        zero.get("overall_accuracy", 0) * 100,
+        zero.get("overall_score", zero.get("overall_accuracy", 0)) * 100,
         zero.get("closed_accuracy", 0) * 100,
-        zero.get("open_accuracy", 0) * 100,
+        zero.get("open_score", zero.get("open_accuracy", 0)) * 100,
     ]
     fine_vals = [
-        fine.get("overall_accuracy", 0) * 100,
+        fine.get("overall_score", fine.get("overall_accuracy", 0)) * 100,
         fine.get("closed_accuracy", 0) * 100,
-        fine.get("open_accuracy", 0) * 100,
+        fine.get("open_score", fine.get("open_accuracy", 0)) * 100,
     ]
 
     x = range(len(categories))
     width = 0.35
-    fig, ax = plt.subplots()
+    fig, ax = plt.subplots(figsize=(8, 5))
     bars1 = ax.bar([i - width/2 for i in x], zero_vals, width, label='Zero-shot', color='#8da0cb')
-    bars2 = ax.bar([i + width/2 for i in x], fine_vals, width, label='Fine-tuned', color='#fc8d62')
-    ax.set_ylabel("Accuracy (%)")
-    ax.set_title("Zero-shot vs Fine-tuned Accuracy")
+    bars2 = ax.bar([i + width/2 for i in x], fine_vals, width, label='Fine-tuned (epoch 1)', color='#fc8d62')
+    ax.set_ylabel("Score / accuracy (%)" if version >= 4 else "Accuracy (%)")
+    ax.set_title("Zero-shot vs Fine-tuned Scores" if version >= 4 else "Zero-shot vs Fine-tuned Accuracy")
     ax.set_xticks(x)
     ax.set_xticklabels(categories)
+    ax.set_ylim(0, 100)
     ax.legend()
     ax.grid(axis='y', alpha=0.3)
     # Value labels
     for bar in bars1 + bars2:
         height = bar.get_height()
-        ax.annotate(f'{height:.1f}',
+        ax.annotate(f'{height:.2f}%',
                     xy=(bar.get_x() + bar.get_width() / 2, height),
                     xytext=(0, 3), textcoords="offset points",
                     ha='center', va='bottom', fontsize=8)
     plt.tight_layout()
-    path = os.path.join(fig_dir, "2B_accuracy_comparison.png")
+    path = os.path.join(fig_dir, "accuracy_comparison.png")
     plt.savefig(path, dpi=150)
     plt.close()
     print(f"Saved {path.replace(os.sep, '/')}")
@@ -173,7 +178,7 @@ def plot_organ_comparison(eval_data, fig_dir):
         ax.text(fv + 1, i + height/2, f'{fv:.1f}', va='center', fontsize=8)
 
     plt.tight_layout()
-    path = os.path.join(fig_dir, "2B_organ_accuracy.png")
+    path = os.path.join(fig_dir, "organ_accuracy.png")
     plt.savefig(path, dpi=150)
     plt.close()
     print(f"Saved {path.replace(os.sep, '/')}")
@@ -222,7 +227,7 @@ def plot_question_type_comparison(eval_data, fig_dir, min_samples=5):
         ax.text(fv + 1, i + height/2, f'{fv:.1f}', va='center', fontsize=8)
 
     plt.tight_layout()
-    path = os.path.join(fig_dir, "2B_question_type_accuracy.png")
+    path = os.path.join(fig_dir, "question_type_accuracy.png")
     plt.savefig(path, dpi=150)
     plt.close()
     print(f"Saved {path.replace(os.sep, '/')}")
@@ -231,10 +236,17 @@ def plot_question_type_comparison(eval_data, fig_dir, min_samples=5):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--eval-file", default="./results/eval_results_weighted.json")
+    parser.add_argument("--acc-only", action="store_true", help="Regenerate only the accuracy/score comparison chart")
+    args = parser.parse_args()
     # Adjust to your actual result folder
     result_dir = "./results"
     fig_dir = os.path.join(result_dir, "figures")
     os.makedirs(fig_dir, exist_ok=True)
+    if args.acc_only:
+        plot_accuracy_comparison(load_json(args.eval_file), fig_dir)
+        return
 
     # Load training stats
     stats_path = os.path.join(result_dir, "training_stats.json")
@@ -275,7 +287,7 @@ def main():
 
 
     # Load evaluation results (optional)
-    eval_path = os.path.join(result_dir, "eval_results_2B.json")
+    eval_path = args.eval_file
     eval_data = load_json(eval_path)
     if eval_data:
         plot_accuracy_comparison(eval_data, fig_dir)

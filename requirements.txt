@@ -16,7 +16,7 @@ peft
 
 bitsandbytes
 
-evaluate[bertscore]        # includes BERTScore and its dependencies
+bert-score                # Open-answer evaluation and GRPO reward encoder
 
 # Unsloth (for faster fine-tuning)
 

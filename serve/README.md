@@ -4,10 +4,10 @@
 
 ```
 Open WebUI  :1145  ──HTTP──▶  serve_api.py :8000  ──▶  Qwen3.5-2B + LoRA
-   (漂亮的前端)                 (OpenAI /v1/chat/completions)      (vlm_engine.py)
+   (漂亮的前端)                 (OpenAI /v1/chat/completions)      (medical_vqa/vlm_engine.py)
 ```
 
-推理引擎 `vlm_engine.py` 使用 PyTorch、Transformers 和 PEFT，未使用 vLLM。
+推理引擎 `medical_vqa/vlm_engine.py` 使用 PyTorch、Transformers 和 PEFT，未使用 vLLM。
 
 ## 一次性安装
 
@@ -75,7 +75,7 @@ Open WebUI 会自动渲染成可折叠的 Thinking 块，不需要写任何插�
 
 这样思维链再长也一定拿得到正式答案，不会被推理过程吃掉全部预算。
 预算可用请求体里的 `think_budget` / `answer_budget` 覆盖，
-默认 128 / 128（见 `vlm_engine.py`）。
+默认 128 / 128（见 `medical_vqa/vlm_engine.py`）。
 
 ## 视觉 token 预算：固定 1024
 

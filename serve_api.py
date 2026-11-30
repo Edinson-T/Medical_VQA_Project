@@ -115,7 +115,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from PIL import Image
 from pydantic import BaseModel, ConfigDict
 
-import vlm_engine as ve
+from medical_vqa import vlm_engine as ve
 
 
 BASE_MODEL_ID = "medical-vqa"
