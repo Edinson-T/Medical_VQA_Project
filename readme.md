@@ -14,19 +14,84 @@ Fine-tuning vision-language models for radiology Visual Question Answering using
 Qwen3.5-2B is fine-tuned on [VQA-RAD](https://huggingface.co/datasets/flaviagiammarino/vqa-rad) using QLoRA (4-bit NF4, LoRA r=8, α=16).
 
 ---
-## Key Results
+## Key Results / 三种方法对比
 
-The fine-tuned Qwen3.5-2B improves overall accuracy and "No" recall over the zero-shot baseline.
-These results are reproduced from the original GitHub README.
+The following results compare the original Qwen3.5-2B (zero-shot), the SFT
+`epoch_1` adapter, and one epoch of GRPO initialized from that SFT adapter.
+All three were evaluated in the same Linux environment using the corrected
+`evaluate_vqa.py` loading path (explicit device placement and SDPA).
 
-| **Model** | **Method** | **Overall Accuracy** | **Closed-Ended Acc** | **"No" Recall** | **Open-Ended Acc** |
-| --- | --- | --- | --- | --- | --- |
-| **Qwen3.5-2B** | Zero-Shot | 57.5% | 65.7% | 57.4% | 44.9% |
-| **Qwen3.5-2B** | **Fine-tuned** | **64.2%** (+6.6%) | 67.9% | **80.9%** (+23.5%) | **58.4%** |
+以下结果比较原始 Qwen3.5-2B 零样本基线、SFT `epoch_1`，以及从该 SFT
+继续训练一轮的 GRPO。三者均在相同 Linux 环境中，使用修正后的评估代码
+（显式设备放置和 SDPA）运行，并核对了全部 226 道题的图像、问题和标准答案一致。
 
-Changes in parentheses are percentage-point gains as reported in the original README, before rounding displayed values.
+| Method / 方法 | Closed accuracy / 闭合题准确率 | Open EM | Open Token F1 | Open BERTScore F1 | Open score / 开放题综合分 | Overall score / 总体综合分 |
+|---|---:|---:|---:|---:|---:|---:|
+| Base (zero-shot) | 70.07% | 15.73% | 28.57% | 87.68% | 54.91% | 64.10% |
+| SFT epoch_1 | **75.18%** | **17.98%** | 32.00% | **89.63%** | 57.31% | **68.14%** |
+| SFT → GRPO (1 epoch, final) | 73.72% | **17.98%** | **32.07%** | 89.62% | **57.32%** | 67.26% |
 
-<img width="320" height="240" alt="Qwen3.5-2B historical accuracy comparison" src="https://github.com/user-attachments/assets/2d6f4370-91aa-4628-8f5f-548ed5b45a62" />
+SFT improves the overall score by **4.04 percentage points** over the base.
+GRPO remains **3.16 points** above the base but is **0.88 points** below SFT.
+Compared with SFT, GRPO answers two fewer CLOSED questions correctly
+(101/137 versus 103/137); OPEN composite scores are nearly unchanged.
+This run does not demonstrate a GRPO improvement over SFT, and the small
+observed difference alone does not establish significant degradation or overfitting.
+
+SFT 总体综合分比基线提高 **4.04 个百分点**；GRPO 比基线提高 **3.16 个百分点**，
+但比 SFT 低 **0.88 个百分点**。GRPO 闭合题答对 101/137，SFT 为 103/137，
+开放题综合分基本持平。本次实验未观察到 GRPO 相对 SFT 的收益；小幅差异本身
+不能证明显著退步或过拟合。表中差值使用未四舍五入的原始数值计算。
+
+### Evaluation protocol / 评估设置
+
+- **Data:** VQA-RAD official training split has 1,793 questions. The official
+  451-question test split is shuffled with seed 42, then divided into 225
+  validation questions and **226 test questions** (137 CLOSED, 89 OPEN).
+  **数据：**官方训练集 1,793 题；官方测试集 451 题按 seed 42 打乱后，前 225 题
+  用作验证集，后 226 题用作本表测试集，不是对全部 451 题评估。
+- **Inputs and decoding:** image + question, no retrieval, thinking disabled,
+  deterministic generation, visual-token budget 1024; yes/no CLOSED questions
+  use a 10-token limit and other questions use 40 tokens.
+  **输入和生成：**图像与问题直接输入，无检索、关闭思考、确定性生成；视觉预算 1024，
+  二元闭合题最多生成 10 tokens，其余问题最多 40 tokens。
+- **Metrics:** CLOSED uses normalized exact match. OPEN uses
+  `0.50 × BERTScore F1 + 0.25 × EM + 0.25 × Token F1` (BERTScore bounded to
+  [0, 1], roberta-large layer 17, no IDF or baseline rescaling). Overall score
+  averages CLOSED EM and OPEN composite scores over all 226 questions.
+  Evaluation applies no medical-conflict gate. These composite scores are
+  **not strict accuracy**.
+  **指标：**闭合题使用归一化精确匹配；开放题使用上述加权分，总体分对全部问题求平均。
+  评估不使用训练奖励中的医学冲突门控；综合分不等于严格准确率。
+- **Limitations:** 148 of 149 test images also occur in training, and 97 also
+  occur in validation. This is a question split, not an unseen-image or
+  patient-independent evaluation. Only one GRPO training seed was evaluated.
+  **限制：**测试集 149 张图像中，148 张也出现在训练集，97 张也出现在验证集。
+  本结果不能代表全新图像或独立患者上的泛化表现，且仅评估了一个 GRPO 训练种子。
+
+### Saved results and reproduction / 结果文件与复现
+
+| Method / 方法 | Adapter / 权重 | Evaluation JSON / 评估文件 |
+|---|---|---|
+| Base | Original Qwen3.5-2B; no adapter | [base_test_fixed.json](results/base_test_fixed.json) |
+| SFT | `checkpoints/epoch_1` | [sft_epoch1_test_fixed.json](results/sft_epoch1_test_fixed.json) |
+| GRPO | `checkpoints/grpo_epoch1/final` | [grpo_epoch1_test_fixed.json](results/grpo_epoch1_test_fixed.json) |
+
+```bash
+# Run from the project root in the project Python environment.
+# 在项目目录和对应 Python 环境中执行；默认 seed=42，samples=0（完整选定划分）。
+HF_HUB_DISABLE_XET=1 python -u evaluate_vqa.py --mode base --split test --bertscore-device cpu --output results/base_test_fixed.json
+HF_HUB_DISABLE_XET=1 python -u evaluate_vqa.py --mode adapter --adapter checkpoints/epoch_1 --split test --bertscore-device cpu --output results/sft_epoch1_test_fixed.json
+HF_HUB_DISABLE_XET=1 python -u evaluate_vqa.py --mode adapter --adapter checkpoints/grpo_epoch1/final --split test --bertscore-device cpu --output results/grpo_epoch1_test_fixed.json
+```
+
+Existing outputs are protected; use a new output name for another run, or
+`--overwrite` to intentionally replace them. The original README's historical
+accuracy figures used different scoring and are superseded here by this
+matched three-method comparison; they must not be mixed with these scores.
+
+已有输出默认不会覆盖；再次评估请换文件名，或明确使用 `--overwrite`。
+本节替换原 README 中旧评分口径的历史结果，旧准确率不可与当前综合分混用。
 
 ## Repository Structure
 
@@ -109,8 +174,8 @@ python train_grpo.py --offline --output checkpoints/grpo_epoch1_offline
 Closed-question reward is normalized exact match (1 or 0). Open-question reward
 is `0.50 * BERTScore F1 + 0.25 * Exact Match + 0.25 * Token F1`. BERTScore is
 clipped to [0, 1]; empty answers and answers triggering the existing medical
-conflict gate receive 0. This training reward does not change the evaluator's
-Overall Accuracy definition. Nonbinary CLOSED answers such as `one` receive
+conflict gate receive 0. The evaluation uses the same component weights but no medical-conflict gate;
+its composite metric is called Overall Score. Nonbinary CLOSED answers such as `one` receive
 a brief-answer prompt and exact-match reward.
 
 The frozen roberta-large reward encoder is loaded once, on CUDA by default;
@@ -148,7 +213,7 @@ using validation data; reserve test questions for the final comparison.
 ## Evaluation
 
 Evaluation uses the image and question directly, without a retrieval knowledge base.
-Existing saved metrics are historical outputs; rerun evaluation for the current pipeline.
+The matched current results and their saved JSON files are listed in Key Results above.
 
 ```bash
 python evaluate_vqa.py
@@ -157,8 +222,8 @@ python evaluate_vqa.py
 By default, compares the base model with `checkpoints/epoch_1` on the held-out
 test questions, with thinking disabled and a fixed visual token budget of 1024.
 Results are saved to `results/eval_results_weighted.json`; existing files are protected
-unless `--overwrite` is specified. The historical results above use the old
-scoring method and must not be directly compared with the new scores.
+unless `--overwrite` is specified. The three-method table above uses this
+weighted scoring method; older historical metrics may use a different definition.
 
 CLOSED accuracy uses normalized exact match, including nonbinary references
 such as `one`. Only CLOSED questions with yes/no references receive a binary
