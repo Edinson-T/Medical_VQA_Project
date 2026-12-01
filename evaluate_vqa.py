@@ -305,7 +305,9 @@ def main():
         dtype = torch.bfloat16 if torch.cuda.is_available() and torch.cuda.is_bf16_supported() else (
             torch.float16 if torch.cuda.is_available() else torch.float32)
         model = AutoModelForImageTextToText.from_pretrained(
-            args.model, torch_dtype=dtype, device_map="auto", local_files_only=args.offline)
+            args.model, dtype=dtype, attn_implementation="sdpa",
+            local_files_only=args.offline)
+        model = model.to("cuda:0" if torch.cuda.is_available() else "cpu")
         if mode == "adapter":
             model = PeftModel.from_pretrained(model, str(args.adapter))
         key = "zero_shot" if mode == "base" else "finetuned"
